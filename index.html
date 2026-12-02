@@ -75,7 +75,11 @@
 
       // jam: rapidly changing characters
       AFRAME.registerComponent('glitch-text', {
-        schema: { chars: { default: '!@#$%&*+=<>/[]\\█' }, every: { default: 70 } },
+        schema: {
+          chars:  { default: '!@#$%&*+=<>/[]\\█' },
+          every:  { default: 70 },
+          length: { default: 8 }   // number of characters shown
+        },
         init: function () { this.t = 0; },
         tick: function (time, dt) {
           this.t += dt;
@@ -83,7 +87,7 @@
           this.t = 0;
           const c = [...this.data.chars];
           let s = '';
-          for (let i = 0; i < 8; i++) s += c[Math.floor(Math.random() * c.length)];
+          for (let i = 0; i < this.data.length; i++) s += c[Math.floor(Math.random() * c.length)];
           this.el.setAttribute('text', 'value', s);
         }
       });
