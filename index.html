@@ -83,7 +83,7 @@
           this.t = 0;
           const c = [...this.data.chars];
           let s = '';
-          for (let i = 0; i < 4; i++) s += c[Math.floor(Math.random() * c.length)];
+          for (let i = 0; i < 8; i++) s += c[Math.floor(Math.random() * c.length)];
           this.el.setAttribute('text', 'value', s);
         }
       });
@@ -99,7 +99,7 @@
         }
       });
 
-      // club: heavy flip
+      // club: flippin triangle lol
       AFRAME.registerComponent('heavy-flip', {
         schema: { every: { default: 2500 } },
         init: function () { this.t = 0; this.angle = 0; },
@@ -157,11 +157,14 @@
         </a-entity>
       </a-marker>
 
-      <!-- club: long triangle with a heavy flip -->
+      <!-- club: 3d triangle platform with weighty kinda flip -->
       <a-marker type="pattern" url="assets/club.patt">
         <a-entity heavy-flip position="0 0.8 0">
-          <a-triangle vertex-a="0 0.6 0" vertex-b="-0.15 -0.6 0" vertex-c="0.15 -0.6 0"
-                      color="#00FF88" material="side: double"></a-triangle>
+          <!-- 3-sided cylinder = triangular prism, stretched into isocoles -->
+          <a-cylinder radius="0.5" height="0.15" segments-radial="3"
+                      scale="0.4 1 2.4" position="0 0 -0.3"
+                      color="#00FF88" material="flatShading: true; metalness: 0.3; roughness: 0.6">
+          </a-cylinder>
         </a-entity>
       </a-marker>
 
