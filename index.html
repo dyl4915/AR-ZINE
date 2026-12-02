@@ -3,224 +3,165 @@
   <head>
     <script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
     <script src="https://raw.githack.com/AR-js-org/AR.js/3.4.5/aframe/build/aframe-ar.js"></script>
+
+    <script>
+      // pir: lines growing upward and fanning out
+      AFRAME.registerComponent('grow-lines', {
+        schema: { count: { default: 18 } },
+        init: function () {
+          for (let i = 0; i < this.data.count; i++) {
+            const root = document.createElement('a-entity');
+            root.setAttribute('position', `${(Math.random() - 0.5) * 0.3} 0 ${(Math.random() - 0.5) * 0.3}`);
+            root.setAttribute('rotation', `${(Math.random() - 0.5) * 50} 0 ${(Math.random() - 0.5) * 50}`);
+            root.setAttribute('scale', '1 0.01 1');
+            root.setAttribute('animation', {
+              property: 'scale',
+              to: `1 ${0.6 + Math.random() * 0.9} 1`,
+              dur: 5000 + Math.random() * 3000,
+              delay: i * 250,
+              loop: true,
+              easing: 'easeOutQuad'
+            });
+            const line = document.createElement('a-cylinder');
+            line.setAttribute('radius', 0.012);
+            line.setAttribute('height', 1);
+            line.setAttribute('position', '0 0.5 0'); // base sits at the pivot, so it grows upward
+            line.setAttribute('color', `hsl(${100 + Math.random() * 40}, 70%, 50%)`);
+            root.appendChild(line);
+            this.el.appendChild(root);
+          }
+        }
+      });
+
+      // run: ball bouncing in a box, speeding up on every hit
+      AFRAME.registerComponent('bouncer', {
+        init: function () {
+          this.vx = 0.4;
+          this.vz = 0.3;
+          this.L = 0.44;
+          this.el.object3D.position.set(0, 0.1, 0);
+        },
+        tick: function (t, dt) {
+          dt = Math.min(dt, 50) / 1000;
+          const p = this.el.object3D.position, L = this.L;
+          p.x += this.vx * dt;
+          p.z += this.vz * dt;
+          let hit = false;
+          if (Math.abs(p.x) > L) { p.x = Math.sign(p.x) * L; this.vx *= -1; hit = true; }
+          if (Math.abs(p.z) > L) { p.z = Math.sign(p.z) * L; this.vz *= -1; hit = true; }
+          if (hit) {
+            this.vx *= 1.1;
+            this.vz *= 1.1;
+            const s = Math.hypot(this.vx, this.vz);
+            if (s > 3) { this.vx *= 0.5 / s; this.vz *= 0.5 / s; } // reset when too fast
+          }
+        }
+      });
+
+      // slith: spiral made of small spheres
+      AFRAME.registerComponent('spiral', {
+        schema: { points: { default: 70 } },
+        init: function () {
+          for (let i = 0; i < this.data.points; i++) {
+            const a = i * 0.45, r = 0.03 + i * 0.011;
+            const s = document.createElement('a-sphere');
+            s.setAttribute('radius', 0.025);
+            s.setAttribute('position', `${r * Math.cos(a)} ${i * 0.008} ${r * Math.sin(a)}`);
+            s.setAttribute('color', `hsl(${i * 4}, 90%, 60%)`);
+            this.el.appendChild(s);
+          }
+        }
+      });
+
+      // jam: rapidly changing characters
+      AFRAME.registerComponent('glitch-text', {
+        schema: { chars: { default: '!@#$%&*+=<>/[]\\█' }, every: { default: 70 } },
+        init: function () { this.t = 0; },
+        tick: function (time, dt) {
+          this.t += dt;
+          if (this.t < this.data.every) return;
+          this.t = 0;
+          const c = [...this.data.chars];
+          let s = '';
+          for (let i = 0; i < 4; i++) s += c[Math.floor(Math.random() * c.length)];
+          this.el.setAttribute('text', 'value', s);
+        }
+      });
+
+      // jam: keeps the bubble facing the camera
+      AFRAME.registerComponent('billboard', {
+        init: function () { this.v = new THREE.Vector3(); },
+        tick: function () {
+          const cam = this.el.sceneEl.camera;
+          if (!cam) return;
+          cam.getWorldPosition(this.v);
+          this.el.object3D.lookAt(this.v);
+        }
+      });
+
+      // club: heavy flip
+      AFRAME.registerComponent('heavy-flip', {
+        schema: { every: { default: 2500 } },
+        init: function () { this.t = 0; this.angle = 0; },
+        tick: function (time, dt) {
+          this.t += dt;
+          if (this.t < this.data.every) return;
+          this.t = 0;
+          this.angle += 180;
+          const el = this.el;
+          el.setAttribute('animation__flip', { property: 'rotation', to: `0 0 ${this.angle}`, dur: 900, easing: 'easeInCubic' });
+          el.setAttribute('animation__up', { property: 'position', to: '0 1.3 0', dur: 450, easing: 'easeOutQuad' });
+          setTimeout(() => el.setAttribute('animation__down', { property: 'position', to: '0 0.8 0', dur: 450, easing: 'easeInQuad' }), 450);
+          setTimeout(() => el.setAttribute('animation__thud', { property: 'scale', from: '1.2 0.8 1', to: '1 1 1', dur: 400, easing: 'easeOutElastic' }), 900);
+        }
+      });
+    </script>
   </head>
+
   <body style="margin: 0px; overflow: hidden;">
     <a-scene embedded arjs>
 
-      <!-- Your custom marker -->
+      <!-- pir: growing lines -->
       <a-marker type="pattern" url="assets/pir.patt">
-        <!-- Parent Entity: Handles the spinning spin (Y-axis) and the hopping motion -->
-        <a-entity position="0 0.5 0"
-                  animation__hop="property: position; from: 0 0.5 0; to: 0 1.2 0; dir: alternate; loop: true; dur: 1200; easing: easeInOutSine"
-                  animation__spin="property: rotation; to: 0 360 0; loop: true; dur: 3000; easing: linear">
-          <!-- Child Entity: Tilts the text flat so it rotates horizontally like a rotor blade -->
-          <a-entity rotation="-90 0 0">
-            <!-- Main Text -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#00FF88" 
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-            <!-- Shadow Text Layer for 3D depth -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#003311" 
-                    position="0 0 -0.05"
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-          </a-entity>
-        </a-entity>
+        <a-entity grow-lines></a-entity>
       </a-marker>
 
-
-            <!-- Your custom marker -->
+      <!-- run: bouncing ball between four walls -->
       <a-marker type="pattern" url="assets/run.patt">
-        <!-- Parent Entity: Handles the spinning spin (Y-axis) and the hopping motion -->
-        <a-entity position="0 0.5 0"
-                  animation__hop="property: position; from: 0 0.5 0; to: 0 1.2 0; dir: alternate; loop: true; dur: 1200; easing: easeInOutSine"
-                  animation__spin="property: rotation; to: 0 360 0; loop: true; dur: 3000; easing: linear">
-          <!-- Child Entity: Tilts the text flat so it rotates horizontally like a rotor blade -->
-          <a-entity rotation="-90 0 0">
-            <!-- Main Text -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#00FF88" 
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-            <!-- Shadow Text Layer for 3D depth -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#003311" 
-                    position="0 0 -0.05"
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-          </a-entity>
-        </a-entity>
+        <a-box position="0 0.1 0.55" width="1.2" height="0.2" depth="0.05" color="#888"></a-box>
+        <a-box position="0 0.1 -0.55" width="1.2" height="0.2" depth="0.05" color="#888"></a-box>
+        <a-box position="0.55 0.1 0" width="0.05" height="0.2" depth="1.2" color="#888"></a-box>
+        <a-box position="-0.55 0.1 0" width="0.05" height="0.2" depth="1.2" color="#888"></a-box>
+        <a-sphere bouncer radius="0.08" color="#ff4444"></a-sphere>
       </a-marker>
 
-            <!-- Your custom marker -->
+      <!-- slith: spinning spiral that slowly grows -->
       <a-marker type="pattern" url="assets/slith.patt">
-        <!-- Parent Entity: Handles the spinning spin (Y-axis) and the hopping motion -->
-        <a-entity position="0 0.5 0"
-                  animation__hop="property: position; from: 0 0.5 0; to: 0 1.2 0; dir: alternate; loop: true; dur: 1200; easing: easeInOutSine"
-                  animation__spin="property: rotation; to: 0 360 0; loop: true; dur: 3000; easing: linear">
-          <!-- Child Entity: Tilts the text flat so it rotates horizontally like a rotor blade -->
-          <a-entity rotation="-90 0 0">
-            <!-- Main Text -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#00FF88" 
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-            <!-- Shadow Text Layer for 3D depth -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#003311" 
-                    position="0 0 -0.05"
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-          </a-entity>
+        <a-entity position="0 0.1 0"
+                  animation__spin="property: rotation; to: 0 360 0; loop: true; dur: 4000; easing: linear"
+                  animation__grow="property: scale; from: 0.3 0.3 0.3; to: 1.4 1.4 1.4; dur: 20000; dir: alternate; loop: true; easing: easeInOutSine">
+          <a-entity spiral></a-entity>
         </a-entity>
       </a-marker>
 
-            <!-- Your custom marker -->
-      <a-marker type="pattern" url="assets/popdrop.patt">
-        <!-- Parent Entity: Handles the spinning spin (Y-axis) and the hopping motion -->
-        <a-entity position="0 0.5 0"
-                  animation__hop="property: position; from: 0 0.5 0; to: 0 1.2 0; dir: alternate; loop: true; dur: 1200; easing: easeInOutSine"
-                  animation__spin="property: rotation; to: 0 360 0; loop: true; dur: 3000; easing: linear">
-          <!-- Child Entity: Tilts the text flat so it rotates horizontally like a rotor blade -->
-          <a-entity rotation="-90 0 0">
-            <!-- Main Text -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#00FF88" 
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-            <!-- Shadow Text Layer for 3D depth -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#003311" 
-                    position="0 0 -0.05"
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-          </a-entity>
-        </a-entity>
-      </a-marker>
-
-            <!-- Your custom marker -->
-      <a-marker type="pattern" url="assets/keeb.patt">
-        <!-- Parent Entity: Handles the spinning spin (Y-axis) and the hopping motion -->
-        <a-entity position="0 0.5 0"
-                  animation__hop="property: position; from: 0 0.5 0; to: 0 1.2 0; dir: alternate; loop: true; dur: 1200; easing: easeInOutSine"
-                  animation__spin="property: rotation; to: 0 360 0; loop: true; dur: 3000; easing: linear">
-          <!-- Child Entity: Tilts the text flat so it rotates horizontally like a rotor blade -->
-          <a-entity rotation="-90 0 0">
-            <!-- Main Text -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#00FF88" 
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-            <!-- Shadow Text Layer for 3D depth -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#003311" 
-                    position="0 0 -0.05"
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-          </a-entity>
-        </a-entity>
-      </a-marker>
-
-            <!-- Your custom marker -->
+      <!-- jam: speech bubble with glitching characters -->
       <a-marker type="pattern" url="assets/jam.patt">
-        <!-- Parent Entity: Handles the spinning spin (Y-axis) and the hopping motion -->
-        <a-entity position="0 0.5 0"
-                  animation__hop="property: position; from: 0 0.5 0; to: 0 1.2 0; dir: alternate; loop: true; dur: 1200; easing: easeInOutSine"
-                  animation__spin="property: rotation; to: 0 360 0; loop: true; dur: 3000; easing: linear">
-          <!-- Child Entity: Tilts the text flat so it rotates horizontally like a rotor blade -->
-          <a-entity rotation="-90 0 0">
-            <!-- Main Text -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#00FF88" 
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-            <!-- Shadow Text Layer for 3D depth -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#003311" 
-                    position="0 0 -0.05"
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-          </a-entity>
+        <a-entity billboard position="0 0.9 0"
+                  animation="property: position; from: 0 0.9 0; to: 0 1.0 0; dir: alternate; loop: true; dur: 800; easing: easeInOutSine">
+          <a-plane width="0.6" height="0.5" color="#fff" material="side: double"></a-plane>
+          <a-circle radius="0.25" position="-0.3 0 0" color="#fff" material="side: double"></a-circle>
+          <a-circle radius="0.25" position="0.3 0 0" color="#fff" material="side: double"></a-circle>
+          <a-triangle vertex-a="-0.4 -0.2 0" vertex-b="-0.1 -0.25 0" vertex-c="-0.45 -0.5 0" color="#fff" material="side: double"></a-triangle>
+          <a-entity glitch-text position="0 0 0.01"
+                    text="value: !@#$; align: center; color: #000; width: 2.2; side: double"></a-entity>
         </a-entity>
       </a-marker>
 
-            <!-- Your custom marker -->
+      <!-- club: long triangle with a heavy flip -->
       <a-marker type="pattern" url="assets/club.patt">
-        <!-- Parent Entity: Handles the spinning spin (Y-axis) and the hopping motion -->
-        <a-entity position="0 0.5 0"
-                  animation__hop="property: position; from: 0 0.5 0; to: 0 1.2 0; dir: alternate; loop: true; dur: 1200; easing: easeInOutSine"
-                  animation__spin="property: rotation; to: 0 360 0; loop: true; dur: 3000; easing: linear">
-          <!-- Child Entity: Tilts the text flat so it rotates horizontally like a rotor blade -->
-          <a-entity rotation="-90 0 0">
-            <!-- Main Text -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#00FF88" 
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-            <!-- Shadow Text Layer for 3D depth -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#003311" 
-                    position="0 0 -0.05"
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-          </a-entity>
-        </a-entity>
-      </a-marker>
-
-            <!-- Your custom marker -->
-      <a-marker type="pattern" url="assets/agar.patt">
-        <!-- Parent Entity: Handles the spinning spin (Y-axis) and the hopping motion -->
-        <a-entity position="0 0.5 0"
-                  animation__hop="property: position; from: 0 0.5 0; to: 0 1.2 0; dir: alternate; loop: true; dur: 1200; easing: easeInOutSine"
-                  animation__spin="property: rotation; to: 0 360 0; loop: true; dur: 3000; easing: linear">
-          <!-- Child Entity: Tilts the text flat so it rotates horizontally like a rotor blade -->
-          <a-entity rotation="-90 0 0">
-            <!-- Main Text -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#00FF88" 
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-            <!-- Shadow Text Layer for 3D depth -->
-            <a-text value="TESTTESTTEST" 
-                    align="center" 
-                    color="#003311" 
-                    position="0 0 -0.05"
-                    scale="2 2 2"
-                    side="double">
-            </a-text>
-          </a-entity>
+        <a-entity heavy-flip position="0 0.8 0">
+          <a-triangle vertex-a="0 0.6 0" vertex-b="-0.15 -0.6 0" vertex-c="0.15 -0.6 0"
+                      color="#00FF88" material="side: double"></a-triangle>
         </a-entity>
       </a-marker>
 
